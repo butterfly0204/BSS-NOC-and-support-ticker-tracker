@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BSS NOC | Fault & Support Tracker</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- LOGIN PAGE -->
+    <section id="loginPage" class="login-page">
+
+        <div class="login-card">
+
+            <div class="logo">NOC</div>
+
+            <p class="eyebrow">SPECTRANET · BSS OPERATIONS</p>
+
+            <h1>Fault & Support<br>Ticket Tracker</h1>
+
+            <p class="login-description">
+                Sign in to manage network faults and customer support tickets.
+            </p>
+
+            <form id="loginForm">
+
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Enter username"
+                    required
+                >
+
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="Enter password"
+                    required
+                >
+
+                <p id="loginError" class="error-message"></p>
+
+                <button type="submit" class="primary-button">
+                    Sign In →
+                </button>
+
+            </form>
+
+            <div class="demo-login">
+                <strong>Demo Credentials</strong>
+                <p>Username: admin</p>
+                <p>Password: admin123</p>
+            </div>
+
+            <p class="login-footer">
+                BSS NOC Ticket Management System
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- MAIN APPLICATION -->
+    <div id="dashboardPage" class="app hidden">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <div class="logo">NOC</div>
+
+                <div>
+                    <h3>BSS NOC</h3>
+                    <p>Operations Desk</p>
+                </div>
+            </div>
+
+            <p class="sidebar-heading">WORKSPACE</p>
+
+            <a href="#overview" class="nav-link active">
+                ▦ Overview
+            </a>
+
+            <a href="#ticketFormSection" class="nav-link">
+                ＋ Log a Ticket
+            </a>
+
+            <a href="#ticketListSection" class="nav-link">
+                ☷ Ticket Register
+            </a>
+
+            <div class="sidebar-bottom">
+                <span class="online-dot"></span>
+
+                <div>
+                    <strong>Local Demo Mode</strong>
+                    <p>Browser storage enabled</p>
+                </div>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- TOP BAR -->
+            <header class="topbar">
+
+                <div>
+                    <p class="eyebrow">NETWORK OPERATIONS</p>
+                    <h1>Fault & Support Tracker</h1>
+                </div>
+
+                <div class="user-profile">
+                    <div class="avatar">A</div>
+
+                    <div class="user-details">
+                        <strong>Administrator</strong>
+                        <p>Demo Account</p>
+                    </div>
+
+                    <button id="logoutButton" class="logout-button">
+                        Log Out
+                    </button>
+                </div>
+
+            </header>
+
+
+            <!-- OVERVIEW -->
+            <section id="overview" class="overview-section">
+
+                <div class="section-intro">
+                    <div>
+                        <h2>Ticket Overview</h2>
+                        <p>
+                            Monitor and manage network faults and support requests.
+                        </p>
+                    </div>
+
+                    <button id="newTicketButton" class="primary-button">
+                        + New Ticket
+                    </button>
+                </div>
+
+
+                <!-- STATISTICS -->
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+                        <div class="stat-heading">
+                            <span>Total Tickets</span>
+                            <span class="stat-icon blue">▤</span>
+                        </div>
+
+                        <h2 id="totalTickets">0</h2>
+                        <p>All recorded tickets</p>
+                    </article>
+
+
+                    <article class="stat-card">
+                        <div class="stat-heading">
+                            <span>Open</span>
+                            <span class="stat-icon orange">◷</span>
+                        </div>
+
+                        <h2 id="openTickets">0</h2>
+                        <p>Awaiting action</p>
+                    </article>
+
+
+                    <article class="stat-card">
+                        <div class="stat-heading">
+                            <span>In Progress</span>
+                            <span class="stat-icon purple">↻</span>
+                        </div>
+
+                        <h2 id="progressTickets">0</h2>
+                        <p>Currently being handled</p>
+                    </article>
+
+
+                    <article class="stat-card">
+                        <div class="stat-heading">
+                            <span>Resolved</span>
+                            <span class="stat-icon green">✓</span>
+                        </div>
+
+                        <h2 id="resolvedTickets">0</h2>
+                        <p>Successfully resolved</p>
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- ADD TICKET FORM -->
+            <section id="ticketFormSection" class="panel">
+
+                <div class="section-heading">
+
+                    <div>
+                        <p class="eyebrow">TICKET MANAGEMENT</p>
+                        <h2 id="formTitle">Log a New Ticket</h2>
+                        <p>Enter the details of the reported fault.</p>
+                    </div>
+
+                </div>
+
+
+                <form id="ticketForm">
+
+                    <input type="hidden" id="ticketId">
+
+                    <div class="form-grid">
+
+                        <div class="form-group">
+                            <label for="customer">
+                                Customer / Site Name *
+                            </label>
+
+                            <input
+                                type="text"
+                                id="customer"
+                                placeholder="e.g. Lekki Customer Site"
+                                required
+                            >
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="faultType">
+                                Fault / Support Type *
+                            </label>
+
+                            <select id="faultType" required>
+                                <option value="">Select fault type</option>
+                                <option>Network Outage</option>
+                                <option>Slow Connection</option>
+                                <option>Router / CPE Issue</option>
+                                <option>Signal Degradation</option>
+                                <option>Configuration Request</option>
+                                <option>Customer Support</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="severity">Severity *</label>
+
+                            <select id="severity" required>
+                                <option value="">Select severity</option>
+                                <option>Critical</option>
+                                <option>High</option>
+                                <option>Medium</option>
+                                <option>Low</option>
+                            </select>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="status">Ticket Status</label>
+
+                            <select id="status">
+                                <option>Open</option>
+                                <option>In Progress</option>
+                                <option>Resolved</option>
+                            </select>
+                        </div>
+
+
+                        <div class="form-group full-width">
+                            <label for="description">
+                                Fault Description *
+                            </label>
+
+                            <textarea
+                                id="description"
+                                rows="4"
+                                placeholder="Describe the fault, symptoms and actions taken..."
+                                required
+                            ></textarea>
+                        </div>
+
+                    </div>
+
+
+                    <div class="form-actions">
+
+                        <button
+                            type="button"
+                            id="cancelEditButton"
+                            class="secondary-button hidden"
+                        >
+                            Cancel Edit
+                        </button>
+
+                        <button
+                            type="reset"
+                            id="clearFormButton"
+                            class="secondary-button"
+                        >
+                            Clear Form
+                        </button>
+
+                        <button
+                            type="submit"
+                            id="saveButton"
+                            class="primary-button"
+                        >
+                            Save Ticket →
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </section>
+
+
+            <!-- TICKET REGISTER -->
+            <section id="ticketListSection" class="panel">
+
+                <div class="section-heading">
+
+                    <div>
+                        <p class="eyebrow">RECORDS</p>
+                        <h2>Ticket Register</h2>
+                        <p>Search, filter, edit and update tickets.</p>
+                    </div>
+
+                    <span id="ticketCount" class="ticket-count">
+                        0 tickets
+                    </span>
+
+                </div>
+
+
+                <!-- SEARCH AND FILTERS -->
+                <div class="toolbar">
+
+                    <input
+                        type="search"
+                        id="searchInput"
+                        placeholder="Search tickets..."
+                        aria-label="Search tickets"
+                    >
+
+                    <select id="statusFilter" aria-label="Filter by status">
+                        <option value="">All Statuses</option>
+                        <option>Open</option>
+                        <option>In Progress</option>
+                        <option>Resolved</option>
+                    </select>
+
+                    <select id="severityFilter" aria-label="Filter by severity">
+                        <option value="">All Severities</option>
+                        <option>Critical</option>
+                        <option>High</option>
+                        <option>Medium</option>
+                        <option>Low</option>
+                    </select>
+
+                </div>
+
+
+                <!-- TABLE -->
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Ticket / Customer</th>
+                                <th>Fault Type</th>
+                                <th>Severity</th>
+                                <th>Date Logged</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="ticketTableBody"></tbody>
+
+                    </table>
+
+                    <div id="emptyMessage" class="empty-message">
+                        <h3>No Tickets Found</h3>
+                        <p>Log a new ticket or change your search filters.</p>
+                    </div>
+
+                </div>
+
+
+                <div class="table-footer">
+
+                    <span id="tableSummary">
+                        Showing 0 tickets
+                    </span>
+
+                    <button id="clearFiltersButton" class="text-button">
+                        Clear Filters
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <footer class="page-footer">
+                BSS NOC Fault & Support Ticket Tracker · SIWES Project Demo
+            </footer>
+
+        </main>
+
+    </div>
+
+
+    <!-- NOTIFICATION -->
+    <div id="toast" class="toast"></div>
+
+
+    <script src="index.js"></script>
+
+</body>
+</html>
