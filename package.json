@@ -1,0 +1,21 @@
+{
+  "name": "bss-noc-fault-and-support-ticker-tracker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "node server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/butterfly0204/BSS-NOC-and-support-ticker-tracker.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "modulejs",
+  "bugs": {
+    "url": "https://github.com/butterfly0204/BSS-NOC-and-support-ticker-tracker/issues"
+  },
+  "homepage": "https://github.com/butterfly0204/BSS-NOC-and-support-ticker-tracker#readme"
+}

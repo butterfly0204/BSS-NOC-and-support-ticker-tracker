@@ -1,0 +1,15 @@
+{
+  "nextId": 2,
+  "tickets": [
+    {
+      "id": 1,
+      "customer": "lekki",
+      "faultType": "Network Outage",
+      "severity": "Critical",
+      "status": "In Progress",
+      "description": "llkjhgfdsdfghjkljhgfdsxdfghjkljjhgfdsfghj",
+      "dateCreated": "2026-11-27T01:11:41.946Z",
+      "dateUpdated": "2026-11-27T01:11:41.946Z"
+    }
+  ]
+}

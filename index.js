@@ -1,68 +1,63 @@
 // ===================================
-// BSS NOC TICKET TRACKER
+// BSS NOC TICKET TRACKER (frontend)
+// All ticket data comes from the Node.js API in server.js
 // ===================================
 
-const STORAGE_KEY = "bssNocTickets";
-const LOGIN_KEY = "bssNocLoggedIn";
+const TOKEN_KEY = "bssNocToken";
 
 const $ = (id) => document.getElementById(id);
 
-let tickets = loadTickets();
+let tickets = [];
 let toastTimer;
 
 
 // ===================================
-// LOAD AND SAVE TICKETS
+// API HELPER (fetch)
 // ===================================
 
-function loadTickets() {
-    try {
-        const savedTickets = localStorage.getItem(STORAGE_KEY);
-
-        if (!savedTickets) {
-            return [];
-        }
-
-        const parsedTickets = JSON.parse(savedTickets);
-
-        return Array.isArray(parsedTickets) ? parsedTickets : [];
-
-    } catch (error) {
-        console.error("Unable to load tickets:", error);
-        return [];
-    }
+function getToken() {
+    return sessionStorage.getItem(TOKEN_KEY);
 }
 
+async function api(path, { method = "GET", body } = {}) {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
 
-function saveTickets() {
-    try {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(tickets)
-        );
-
-        return true;
-
-    } catch (error) {
-        console.error("Unable to save tickets:", error);
-
-        showToast(
-            "Could not save tickets. Check your browser storage."
-        );
-
-        return false;
+    if (token) {
+        headers.Authorization = "Bearer " + token;
     }
+
+    let response;
+
+    try {
+        response = await fetch("/api" + path, {
+            method,
+            headers,
+            body: body ? JSON.stringify(body) : undefined
+        });
+    } catch (error) {
+        throw new Error("Cannot reach the server. Is it running?");
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    // An expired or invalid session sends the user back to the login screen.
+    if (response.status === 401 && path !== "/login") {
+        logout("Session expired. Please log in again.");
+        throw new Error(data.error || "Session expired.");
+    }
+
+    if (!response.ok) {
+        throw new Error(data.error || "Request failed.");
+    }
+
+    return data;
 }
 
 
 // ===================================
 // HELPER FUNCTIONS
 // ===================================
-
-function generateTicketId() {
-    return "NOC-" + Date.now().toString().slice(-8);
-}
-
 
 function escapeHTML(value = "") {
     const characters = {
@@ -73,12 +68,8 @@ function escapeHTML(value = "") {
         "'": "&#039;"
     };
 
-    return String(value).replace(
-        /[&<>"']/g,
-        character => characters[character]
-    );
+    return String(value).replace(/[&<>"']/g, (character) => characters[character]);
 }
-
 
 function formatDate(dateString) {
     const date = new Date(dateString);
@@ -94,7 +85,6 @@ function formatDate(dateString) {
     });
 }
 
-
 function showToast(message) {
     const toast = $("toast");
 
@@ -103,9 +93,7 @@ function showToast(message) {
 
     clearTimeout(toastTimer);
 
-    toastTimer = setTimeout(() => {
-        toast.classList.remove("show");
-    }, 2800);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
 }
 
 
@@ -113,169 +101,131 @@ function showToast(message) {
 // LOGIN AND LOGOUT
 // ===================================
 
-function showDashboard() {
+async function showDashboard() {
     $("loginPage").classList.add("hidden");
     $("dashboardPage").classList.remove("hidden");
 
+    try {
+        tickets = await api("/tickets");
+    } catch (error) {
+        tickets = [];
+        showToast(error.message);
+    }
+
     renderTickets();
 }
-
 
 function showLogin() {
     $("dashboardPage").classList.add("hidden");
     $("loginPage").classList.remove("hidden");
 }
 
+function logout(message) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    tickets = [];
 
-$("loginForm").addEventListener("submit", function (event) {
+    resetTicketForm();
+    showLogin();
+    $("loginForm").reset();
+
+    if (message) {
+        showToast(message);
+    }
+}
+
+$("loginForm").addEventListener("submit", async function (event) {
     event.preventDefault();
 
-    const username = $("username").value.trim();
-    const password = $("password").value;
+    const submitButton = this.querySelector("button[type='submit']");
+    submitButton.disabled = true;
 
-    if (
-        username === "admin" &&
-        password === "admin123"
-    ) {
-        sessionStorage.setItem(LOGIN_KEY, "true");
+    try {
+        const data = await api("/login", {
+            method: "POST",
+            body: {
+                username: $("username").value.trim(),
+                password: $("password").value
+            }
+        });
 
+        sessionStorage.setItem(TOKEN_KEY, data.token);
         $("loginError").textContent = "";
 
-        showDashboard();
+        await showDashboard();
 
-    } else {
-        $("loginError").textContent =
-            "Incorrect username or password.";
+    } catch (error) {
+        $("loginError").textContent = error.message;
+
+    } finally {
+        submitButton.disabled = false;
     }
 });
 
-
-$("logoutButton").addEventListener("click", function () {
-    sessionStorage.removeItem(LOGIN_KEY);
-
-    showLogin();
-
-    $("loginForm").reset();
-
-    showToast("You have logged out.");
-});
+$("logoutButton").addEventListener("click", () => logout("You have logged out."));
 
 
 // ===================================
 // NAVIGATION
 // ===================================
 
-document.querySelectorAll(".nav-link").forEach(link => {
-
+document.querySelectorAll(".nav-link").forEach((link) => {
     link.addEventListener("click", function () {
-
-        document.querySelectorAll(".nav-link").forEach(item => {
-            item.classList.remove("active");
-        });
-
+        document.querySelectorAll(".nav-link").forEach((item) => item.classList.remove("active"));
         this.classList.add("active");
     });
-
 });
-
 
 $("newTicketButton").addEventListener("click", function () {
-
-    $("ticketFormSection").scrollIntoView({
-        behavior: "smooth"
-    });
-
+    resetTicketForm();
+    $("ticketFormSection").scrollIntoView({ behavior: "smooth" });
     $("customer").focus({ preventScroll: true });
-
 });
 
 
 // ===================================
-// CREATE AND UPDATE TICKETS
+// CREATE (POST) AND UPDATE (PATCH) TICKETS
 // ===================================
 
-$("ticketForm").addEventListener("submit", function (event) {
-
+$("ticketForm").addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const ticketId = $("ticketId").value;
 
-    const existingTicket = tickets.find(
-        ticket => ticket.id === ticketId
-    );
+    const body = {
+        customer: $("customer").value.trim(),
+        faultType: $("faultType").value,
+        severity: $("severity").value,
+        status: $("status").value,
+        description: $("description").value.trim()
+    };
 
-    const customer = $("customer").value.trim();
-    const faultType = $("faultType").value;
-    const severity = $("severity").value;
-    const status = $("status").value;
-    const description = $("description").value.trim();
-
-
-    // Validate required fields.
-
-    if (
-        !customer ||
-        !faultType ||
-        !severity ||
-        !description
-    ) {
+    if (!body.customer || !body.faultType || !body.severity || !body.description) {
         showToast("Please complete all required fields.");
         return;
     }
 
+    $("saveButton").disabled = true;
 
-    const ticket = {
-        id: ticketId || generateTicketId(),
-
-        customer: customer,
-
-        faultType: faultType,
-
-        severity: severity,
-
-        status: status,
-
-        description: description,
-
-        dateCreated: existingTicket
-            ? existingTicket.dateCreated
-            : new Date().toISOString(),
-
-        dateUpdated: new Date().toISOString()
-    };
-
-
-    // Update an existing ticket.
-
-    if (existingTicket) {
-
-        tickets = tickets.map(item =>
-            item.id === ticketId ? ticket : item
-        );
-
-    } else {
-
-        // Add a new ticket to the beginning of the list.
-
-        tickets.unshift(ticket);
-
-    }
-
-
-    if (saveTickets()) {
-
-        renderTickets();
+    try {
+        if (ticketId) {
+            const updated = await api("/tickets/" + ticketId, { method: "PATCH", body });
+            tickets = tickets.map((item) => (String(item.id) === ticketId ? updated : item));
+            showToast("Ticket updated successfully.");
+        } else {
+            const created = await api("/tickets", { method: "POST", body });
+            tickets.unshift(created);
+            showToast("Ticket logged successfully.");
+        }
 
         resetTicketForm();
+        renderTickets();
 
-        showToast(
-            existingTicket
-                ? "Ticket updated successfully."
-                : "Ticket logged successfully."
-        );
+    } catch (error) {
+        showToast(error.message);
 
+    } finally {
+        $("saveButton").disabled = false;
     }
-
 });
 
 
@@ -284,29 +234,16 @@ $("ticketForm").addEventListener("submit", function (event) {
 // ===================================
 
 function resetTicketForm() {
-
     $("ticketForm").reset();
-
     $("ticketId").value = "";
-
     $("formTitle").textContent = "Log a New Ticket";
-
     $("saveButton").textContent = "Save Ticket →";
-
     $("cancelEditButton").classList.add("hidden");
-
     $("status").value = "Open";
-
 }
 
-
-$("clearFormButton").addEventListener("click", function () {
-
-    // Wait for the browser to complete its native form reset.
-    setTimeout(resetTicketForm, 0);
-
-});
-
+// Wait for the browser to finish its native form reset first.
+$("clearFormButton").addEventListener("click", () => setTimeout(resetTicketForm, 0));
 
 $("cancelEditButton").addEventListener("click", resetTicketForm);
 
@@ -316,20 +253,13 @@ $("cancelEditButton").addEventListener("click", resetTicketForm);
 // ===================================
 
 function renderTickets() {
-
-    const searchTerm = $("searchInput").value
-        .trim()
-        .toLowerCase();
-
+    const searchTerm = $("searchInput").value.trim().toLowerCase();
     const selectedStatus = $("statusFilter").value;
-
     const selectedSeverity = $("severityFilter").value;
 
-
-    const filteredTickets = tickets.filter(ticket => {
-
+    const filteredTickets = tickets.filter((ticket) => {
         const searchableText = [
-            ticket.id,
+            ticket.ticketNo,
             ticket.customer,
             ticket.faultType,
             ticket.severity,
@@ -337,284 +267,127 @@ function renderTickets() {
             ticket.description
         ].join(" ").toLowerCase();
 
-
-        const matchesSearch =
-            searchableText.includes(searchTerm);
-
-        const matchesStatus =
-            !selectedStatus ||
-            ticket.status === selectedStatus;
-
-        const matchesSeverity =
-            !selectedSeverity ||
-            ticket.severity === selectedSeverity;
-
-
         return (
-            matchesSearch &&
-            matchesStatus &&
-            matchesSeverity
+            searchableText.includes(searchTerm) &&
+            (!selectedStatus || ticket.status === selectedStatus) &&
+            (!selectedSeverity || ticket.severity === selectedSeverity)
         );
-
     });
 
-
     updateStatistics();
-
     updateTicketTable(filteredTickets);
-
 }
-
-
-// ===================================
-// UPDATE DASHBOARD STATISTICS
-// ===================================
 
 function updateStatistics() {
+    const countByStatus = (status) => tickets.filter((ticket) => ticket.status === status).length;
 
     $("totalTickets").textContent = tickets.length;
-
-
-    $("openTickets").textContent = tickets.filter(
-        ticket => ticket.status === "Open"
-    ).length;
-
-
-    $("progressTickets").textContent = tickets.filter(
-        ticket => ticket.status === "In Progress"
-    ).length;
-
-
-    $("resolvedTickets").textContent = tickets.filter(
-        ticket => ticket.status === "Resolved"
-    ).length;
-
+    $("openTickets").textContent = countByStatus("Open");
+    $("progressTickets").textContent = countByStatus("In Progress");
+    $("resolvedTickets").textContent = countByStatus("Resolved");
 
     $("ticketCount").textContent =
-        `${tickets.length} ${
-            tickets.length === 1 ? "ticket" : "tickets"
-        }`;
-
+        `${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`;
 }
 
-
-// ===================================
-// RENDER THE TICKET TABLE
-// ===================================
-
 function updateTicketTable(filteredTickets) {
-
     const tableBody = $("ticketTableBody");
-
-    const emptyMessage = $("emptyMessage");
-
 
     $("tableSummary").textContent =
         `Showing ${filteredTickets.length} of ${tickets.length} tickets`;
 
-
     if (filteredTickets.length === 0) {
-
         tableBody.innerHTML = "";
-
-        emptyMessage.style.display = "block";
-
+        $("emptyMessage").style.display = "block";
         return;
-
     }
 
+    $("emptyMessage").style.display = "none";
 
-    emptyMessage.style.display = "none";
+    tableBody.innerHTML = filteredTickets.map((ticket) => {
+        const severityClass = "severity-" + String(ticket.severity || "").toLowerCase();
+        const id = escapeHTML(ticket.id);
 
-
-    tableBody.innerHTML = filteredTickets.map(ticket => {
-
-        const severityClass =
-            "severity-" + ticket.severity.toLowerCase();
-
-        let statusClass = "status-open";
-
-        if (ticket.status === "In Progress") {
-            statusClass = "status-progress";
-        }
-
-        if (ticket.status === "Resolved") {
-            statusClass = "status-resolved";
-        }
-
+        const statusOptions = ["Open", "In Progress", "Resolved"]
+            .map((status) => `<option${status === ticket.status ? " selected" : ""}>${status}</option>`)
+            .join("");
 
         return `
             <tr>
-
                 <td>
                     <div class="ticket-customer">
-
-                        <strong>
-                            ${escapeHTML(ticket.customer)}
-                        </strong>
-
-                        <small>
-                            ${escapeHTML(ticket.id)}
-                        </small>
-
+                        <strong>${escapeHTML(ticket.customer)}</strong>
+                        <small>${escapeHTML(ticket.ticketNo)}</small>
                     </div>
                 </td>
-
-
+                <td>${escapeHTML(ticket.faultType)}</td>
                 <td>
-                    ${escapeHTML(ticket.faultType)}
+                    <span class="severity ${severityClass}">${escapeHTML(ticket.severity)}</span>
                 </td>
-
-
+                <td>${formatDate(ticket.dateCreated)}</td>
                 <td>
-                    <span class="severity ${severityClass}">
-                        ${escapeHTML(ticket.severity)}
-                    </span>
-                </td>
-
-
-                <td>
-                    ${formatDate(ticket.dateCreated)}
-                </td>
-
-
-                <td>
-                    <select
-                        class="status-select"
-                        data-status-id="${escapeHTML(ticket.id)}"
-                        aria-label="Update ticket status"
-                    >
-
-                        <option
-                            ${ticket.status === "Open" ? "selected" : ""}
-                        >
-                            Open
-                        </option>
-
-                        <option
-                            ${ticket.status === "In Progress" ? "selected" : ""}
-                        >
-                            In Progress
-                        </option>
-
-                        <option
-                            ${ticket.status === "Resolved" ? "selected" : ""}
-                        >
-                            Resolved
-                        </option>
-
+                    <select class="status-select" data-status-id="${id}" aria-label="Update ticket status">
+                        ${statusOptions}
                     </select>
                 </td>
-
-
                 <td>
-                    <button
-                        class="action-button"
-                        data-edit-id="${escapeHTML(ticket.id)}"
-                    >
-                        Edit
-                    </button>
-
-                    <button
-                        class="action-button delete"
-                        data-delete-id="${escapeHTML(ticket.id)}"
-                    >
-                        Delete
-                    </button>
+                    <button class="action-button" data-edit-id="${id}">Edit</button>
+                    <button class="action-button delete" data-delete-id="${id}">Delete</button>
                 </td>
-
             </tr>
         `;
-
     }).join("");
-
-
-    // Attach status-change events.
-
-    tableBody.querySelectorAll("[data-status-id]")
-        .forEach(select => {
-
-            select.addEventListener("change", function () {
-
-                updateTicketStatus(
-                    this.dataset.statusId,
-                    this.value
-                );
-
-            });
-
-        });
-
-
-    // Attach edit events.
-
-    tableBody.querySelectorAll("[data-edit-id]")
-        .forEach(button => {
-
-            button.addEventListener("click", function () {
-
-                editTicket(this.dataset.editId);
-
-            });
-
-        });
-
-
-    // Attach delete events.
-
-    tableBody.querySelectorAll("[data-delete-id]")
-        .forEach(button => {
-
-            button.addEventListener("click", function () {
-
-                deleteTicket(this.dataset.deleteId);
-
-            });
-
-        });
-
 }
 
+// One delegated listener handles every row, so nothing is re-attached on render.
+$("ticketTableBody").addEventListener("click", function (event) {
+    const editButton = event.target.closest("[data-edit-id]");
+    const deleteButton = event.target.closest("[data-delete-id]");
+
+    if (editButton) {
+        editTicket(editButton.dataset.editId);
+    }
+
+    if (deleteButton) {
+        deleteTicket(deleteButton.dataset.deleteId);
+    }
+});
+
+$("ticketTableBody").addEventListener("change", function (event) {
+    const select = event.target.closest("[data-status-id]");
+
+    if (select) {
+        updateTicketStatus(select.dataset.statusId, select.value);
+    }
+});
+
 
 // ===================================
-// UPDATE TICKET STATUS
+// UPDATE TICKET STATUS (PATCH)
 // ===================================
 
-function updateTicketStatus(ticketId, newStatus) {
+async function updateTicketStatus(ticketId, newStatus) {
+    try {
+        const updated = await api("/tickets/" + ticketId, {
+            method: "PATCH",
+            body: { status: newStatus }
+        });
 
-    const originalTickets = tickets;
+        tickets = tickets.map((item) => (String(item.id) === ticketId ? updated : item));
 
-    tickets = tickets.map(ticket => {
-
-        if (ticket.id === ticketId) {
-
-            return {
-                ...ticket,
-                status: newStatus,
-                dateUpdated: new Date().toISOString()
-            };
-
+        // Keep the form in sync if this ticket is being edited.
+        if ($("ticketId").value === ticketId) {
+            $("status").value = updated.status;
         }
-
-        return ticket;
-
-    });
-
-
-    if (saveTickets()) {
-
-        renderTickets();
 
         showToast("Ticket status updated.");
 
-    } else {
-
-        tickets = originalTickets;
-
-        renderTickets();
-
+    } catch (error) {
+        showToast(error.message);
     }
 
+    // Redraw so the dropdown always shows the real saved status.
+    renderTickets();
 }
 
 
@@ -623,41 +396,24 @@ function updateTicketStatus(ticketId, newStatus) {
 // ===================================
 
 function editTicket(ticketId) {
-
-    const ticket = tickets.find(
-        item => item.id === ticketId
-    );
+    const ticket = tickets.find((item) => String(item.id) === ticketId);
 
     if (!ticket) {
         return;
     }
 
-
     $("ticketId").value = ticket.id;
-
     $("customer").value = ticket.customer;
-
     $("faultType").value = ticket.faultType;
-
     $("severity").value = ticket.severity;
-
     $("status").value = ticket.status;
-
     $("description").value = ticket.description;
 
-
-    $("formTitle").textContent =
-        `Edit Ticket ${ticket.id}`;
-
+    $("formTitle").textContent = `Edit Ticket ${ticket.ticketNo}`;
     $("saveButton").textContent = "Update Ticket →";
-
     $("cancelEditButton").classList.remove("hidden");
 
-
-    $("ticketFormSection").scrollIntoView({
-        behavior: "smooth"
-    });
-
+    $("ticketFormSection").scrollIntoView({ behavior: "smooth" });
 }
 
 
@@ -665,52 +421,28 @@ function editTicket(ticketId) {
 // DELETE A TICKET
 // ===================================
 
-function deleteTicket(ticketId) {
+async function deleteTicket(ticketId) {
+    const ticket = tickets.find((item) => String(item.id) === ticketId);
 
-    const ticket = tickets.find(
-        item => item.id === ticketId
-    );
-
-    if (!ticket) {
+    if (!ticket || !confirm(`Are you sure you want to delete ticket ${ticket.ticketNo}?`)) {
         return;
     }
 
+    try {
+        await api("/tickets/" + ticketId, { method: "DELETE" });
 
-    const confirmed = confirm(
-        `Are you sure you want to delete ticket ${ticket.id}?`
-    );
-
-
-    if (!confirmed) {
-        return;
-    }
-
-
-    const originalTickets = tickets;
-
-    tickets = tickets.filter(
-        item => item.id !== ticketId
-    );
-
-
-    if (saveTickets()) {
+        tickets = tickets.filter((item) => String(item.id) !== ticketId);
 
         if ($("ticketId").value === ticketId) {
             resetTicketForm();
         }
 
         renderTickets();
-
         showToast("Ticket deleted successfully.");
 
-    } else {
-
-        tickets = originalTickets;
-
-        renderTickets();
-
+    } catch (error) {
+        showToast(error.message);
     }
-
 }
 
 
@@ -718,34 +450,16 @@ function deleteTicket(ticketId) {
 // SEARCH AND FILTERS
 // ===================================
 
-$("searchInput").addEventListener(
-    "input",
-    renderTickets
-);
-
-
-$("statusFilter").addEventListener(
-    "change",
-    renderTickets
-);
-
-
-$("severityFilter").addEventListener(
-    "change",
-    renderTickets
-);
-
+$("searchInput").addEventListener("input", renderTickets);
+$("statusFilter").addEventListener("change", renderTickets);
+$("severityFilter").addEventListener("change", renderTickets);
 
 $("clearFiltersButton").addEventListener("click", function () {
-
     $("searchInput").value = "";
-
     $("statusFilter").value = "";
-
     $("severityFilter").value = "";
 
     renderTickets();
-
 });
 
 
@@ -755,12 +469,8 @@ $("clearFiltersButton").addEventListener("click", function () {
 
 resetTicketForm();
 
-if (sessionStorage.getItem(LOGIN_KEY) === "true") {
-
+if (getToken()) {
     showDashboard();
-
 } else {
-
     showLogin();
-
 }
